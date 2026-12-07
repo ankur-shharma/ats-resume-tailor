@@ -1,0 +1,64 @@
+{
+  "name": "ALEX RIVERA",
+  "headline": "Backend & Full-Stack Software Engineer",
+  "contact": "Austin, TX | +1-512-555-0194 | alex.rivera@example.com | linkedin.com/in/alex-rivera-dev | github.com/alexrivera-example",
+  "summary": "Computer Science (B.S.) graduate and Software Engineer with over 1 year of experience building high-throughput **Go** and **Python (FastAPI)** backend services, **PostgreSQL** and **Redis** data layers, and **TypeScript/React** operational web tools. Experienced with **AWS ECS**, **Docker**, **GitHub Actions** CI/CD, **OpenTelemetry** tracing, and automated **pytest** and **Playwright** test suites.",
+  "experience": [
+    {
+      "company": "CloudCart Commerce",
+      "dates": "June 2024 – Present",
+      "role": "Software Engineer — Core Checkout & Merchant Platform",
+      "location": "Austin, TX",
+      "bullets": [
+        "Engineered order fulfillment and inventory reservation **REST APIs** in **Go** and **Python (FastAPI)** backed by **PostgreSQL**, processing **25,000+ daily orders** with idempotent retry keys and strict schema validation.",
+        "Reduced p95 product-catalog read latency from **420ms to 85ms** by designing composite **PostgreSQL** B-tree indexes and a **Redis** read-through cache with automated TTL and write-through invalidation.",
+        "Built an internal merchant webhook debugger in **TypeScript** and **React**, enabling support engineers to inspect JSON payload diffs and replay failed deliveries without engineering escalations.",
+        "Automated multi-stage **GitHub Actions** CI/CD pipelines executing **pytest** suites, **Playwright** end-to-end checks, and **Docker** image builds deployed to **AWS ECS**.",
+        "Standardized structured **OpenTelemetry** JSON request tracing and correlation IDs across 5 backend services to accelerate root-cause triage during peak checkout traffic."
+      ]
+    },
+    {
+      "company": "FinPulse Analytics",
+      "dates": "May 2023 – August 2023",
+      "role": "Software Engineering Intern",
+      "location": "Austin, TX",
+      "bullets": [
+        "Developed scheduled **Python** ETL ingestion pipelines normalizing daily CSV and REST billing feeds into **PostgreSQL** financial reporting tables with automated schema validation and dead-letter alerting.",
+        "Implemented **React** date-range filtering, pagination, and CSV export views for finance stakeholders, verified with automated unit and integration tests in **Vitest** and **pytest**.",
+        "Containerized local development and test database environments with **Docker Compose**, cutting onboarding setup time for incoming engineering interns."
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "LogLens — Local Log Indexer & Web Viewer",
+      "stack": "Go, SQLite FTS5, TypeScript, React",
+      "tag": "Systems & Search",
+      "bullets": [
+        "Built a single-binary log search CLI and **React** viewer backed by **SQLite FTS5**, querying **5 million** structured JSON log lines in under **300ms** with boolean field filters and live tailing.",
+        "Added streaming NDJSON file ingestion with chunked batch transactions and memory-bounded worker pools in **Go**."
+      ]
+    },
+    {
+      "name": "SplitMate — Group Expense Settlement App",
+      "stack": "Python, FastAPI, PostgreSQL, React",
+      "tag": "Full-Stack APIs",
+      "bullets": [
+        "Implemented minimum-transfer debt graph simplification, **JWT** session authentication, and itemized receipt splitting in **FastAPI** and **PostgreSQL** with **90%+ pytest** route coverage."
+      ]
+    }
+  ],
+  "skills": [
+    { "category": "Languages", "items": "Go, Python, TypeScript, JavaScript (ES6+), SQL, Bash, HTML5, CSS3" },
+    { "category": "Backend & APIs", "items": "FastAPI, RESTful APIs, Microservices, OpenTelemetry, JWT Authentication" },
+    { "category": "Databases & Caching", "items": "PostgreSQL, Redis, SQLite (FTS5), Relational Schema Design, Indexing" },
+    { "category": "Frontend & Testing", "items": "React, Tailwind CSS, Playwright, pytest, Vitest" },
+    { "category": "Cloud & DevOps", "items": "AWS (ECS, RDS, S3), Docker, GitHub Actions, Linux, Git, Claude Code" }
+  ],
+  "education": {
+    "school": "The University of Texas at Austin",
+    "dates": "Graduated May 2024",
+    "degree": "Bachelor of Science in Computer Science",
+    "location": "Austin, TX"
+  }
+}

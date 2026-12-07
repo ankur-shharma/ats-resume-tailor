@@ -1,0 +1,30 @@
+{
+  "expected_name": "ALEX RIVERA",
+  "expected_email": "alex.rivera@example.com",
+  "required_auditor_model": "",
+  "blocked_patterns": [
+    {
+      "pattern": "\\bKubernetes\\b|\\bK8s\\b|\\bTerraform\\b|\\b(?:Apache\\s+)?Kafka\\b|\\bGraphQL\\b|\\bRust\\b|\\bSnowflake\\b|\\bPySpark\\b",
+      "reason": "Tool/platform is NOT in candidate's verified stack — zero fabrication allowed!"
+    }
+  ],
+  "work_experience_excluded_tools": [
+    "Claude Code",
+    "GitHub Copilot"
+  ],
+  "repetition_watch_phrases": [
+    "25,000+ daily orders",
+    "420ms to 85ms"
+  ],
+  "track_excluded_skills": {
+    "web": ["\\bBash\\b"]
+  },
+  "min_projects": 2,
+  "max_headline_words": 6,
+  "max_skill_row_chars": 118,
+  "max_project_header_chars": 102,
+  "delivery": {
+    "output_dir": "output",
+    "google_drive_folder_id": ""
+  }
+}

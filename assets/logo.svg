@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <!-- Square 256x256 canvas with ~11% outer margin and high contrast on dark & light themes -->
+  <defs>
+    <linearGradient id="bgGrad" x1="28" y1="28" x2="228" y2="228" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="60" y1="56" x2="196" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+  <rect x="28" y="28" width="200" height="200" rx="40" fill="url(#bgGrad)" stroke="url(#accentGrad)" stroke-width="6"/>
+  <!-- 1-Page Document Sheet -->
+  <rect x="68" y="56" width="104" height="136" rx="10" fill="#F8FAFC"/>
+  <rect x="82" y="74" width="54" height="8" rx="4" fill="#0F172A"/>
+  <rect x="82" y="88" width="76" height="5" rx="2.5" fill="#64748B"/>
+  <rect x="82" y="106" width="76" height="6" rx="3" fill="#334155"/>
+  <rect x="82" y="118" width="68" height="6" rx="3" fill="#475569"/>
+  <rect x="82" y="130" width="74" height="6" rx="3" fill="#475569"/>
+  <rect x="82" y="148" width="60" height="6" rx="3" fill="#334155"/>
+  <rect x="82" y="160" width="72" height="6" rx="3" fill="#475569"/>
+  <!-- Verification Shield Badge -->
+  <circle cx="174" cy="172" r="32" fill="#0F172A" stroke="url(#accentGrad)" stroke-width="5"/>
+  <path d="M160 172.5L169.5 182L189 162.5" stroke="#34D399" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

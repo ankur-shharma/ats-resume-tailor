@@ -1,0 +1,21 @@
+# User-specific candidate ground truth & PII (NEVER commit personal resumes or emails!)
+profile/
+!profile/.gitkeep
+
+# Runtime data, scraped JDs, manifests, audit packets, and generated resumes
+data/
+output/
+tailored_resumes/
+specs/
+
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Temp rendered HTML/PDF artifacts & OS metadata
+*.tmp.html
+.DS_Store
+Thumbs.db
