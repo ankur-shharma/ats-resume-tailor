@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """
-Profile-Driven Zero-Fabrication, Technical-Sanity, Grammar & Single-Line Layout Linter
-for ats-resume-tailor.
+Profile-Driven Biographical Truth, Tiered >=80% ATS JD Skill Coverage, Technical-Sanity,
+Grammar & Single-Line Layout Linter for ats-resume-tailor.
 
-Loads per-user rules from `profile/profile_rules.json` (zero hardcoded candidate PII in code)
-and enforces both candidate-specific ground truth AND universal senior-engineer resume rules
-BEFORE any PDF is rendered.
+Enforces BEFORE any PDF is rendered:
+  1. Header identity check (`expected_name` + `expected_email`, with one-off referral CLI overrides)
+  2. Candidate-configured hard exclusions (`blocked_patterns`) & work-bullet scope boundaries
+     (`work_experience_excluded_tools` — allowed in Technical Skills / Summary for ATS bridging,
+      never falsified inside employer Experience bullets!)
+  3. Tiered ATS JD Skill Coverage Gate (when `--jd-file` or `--tier1-skills` is supplied):
+       - Gate A: 100% of Tier-1 prominent/must-have JD skills MUST appear in `Technical Skills`!
+       - Gate B: Overall JD skill coverage (Tier 1 + Tier 2) MUST be >= `min_jd_skill_coverage` (default 80.0%)!
+  4. Universal Senior-Engineer Technical, Grammar & 1-Line Skill/Project Wrap Checks.
 """
 
 import argparse
@@ -14,10 +20,12 @@ import re
 import sys
 from pathlib import Path
 
+from jd_skill_coverage import evaluate_jd_skill_coverage
+
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_RULES_PATH = SKILL_ROOT / "profile" / "profile_rules.json"
+DEFAULT_PROFILE_MD = SKILL_ROOT / "profile" / "candidate_profile.md"
 
-# Universal senior-engineer technical & formatting sanity rules (apply to ALL candidates)
 UNIVERSAL_BANNED_ANYWHERE = [
     (
         r"\bNoSQL\s+databases?\s*\(\s*(?:PostgreSQL|MySQL|SQLite|MariaDB|Oracle|SQL\s+Server)",
@@ -44,7 +52,7 @@ UNIVERSAL_BANNED_IN_SKILLS = [
     ),
     (
         r"\b(?:Exploring|Actively\s+Learning|Familiar\s+With|Familiar|Coursework\s+Exposure|Learning)\s*:",
-        "Do NOT put 'Exploring:' / 'Familiar:' wishlists in Technical Skills — list verified tools only!",
+        "Do NOT put 'Exploring:' / 'Learning:' qualifiers in Technical Skills — list clean ATS skill keywords directly!",
     ),
 ]
 
@@ -61,7 +69,13 @@ def lint_spec(
     track: str = "auto",
     expected_name_override: str | None = None,
     expected_email_override: str | None = None,
-) -> list[str]:
+    jd_text: str = "",
+    role_title: str = "",
+    tier1_skills: list[str] | None = None,
+    tier2_skills: list[str] | None = None,
+    min_jd_coverage_override: float | None = None,
+    baseline_profile_text: str = "",
+) -> tuple[list[str], dict | None]:
     errors: list[str] = []
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     full_text = json.dumps(spec, ensure_ascii=False)
@@ -75,27 +89,29 @@ def lint_spec(
     if exp_email and exp_email not in spec.get("contact", ""):
         errors.append(f"Header contact missing expected email '{exp_email}'!")
 
-    # 2. Candidate-specific Zero-Fabrication Lock (blocked skills/projects/embellishments)
+    # 2. Hard exclusions configured in profile_rules.json (e.g. unbuilt project names / non-SWE hardware)
     for entry in rules.get("blocked_patterns", []):
         pat = entry["pattern"] if isinstance(entry, dict) else str(entry)
         reason = (
-            entry.get("reason", f"Blocked unverified pattern matched: {pat}")
+            entry.get("reason", f"Hard-blocked pattern matched: {pat}")
             if isinstance(entry, dict)
-            else f"Blocked unverified skill/claim matched: {pat}"
+            else f"Hard-blocked pattern matched: {pat}"
         )
         if re.search(pat, full_text, re.I):
-            errors.append(f"ZERO-FABRICATION LOCK: {reason}")
+            errors.append(f"HARD EXCLUSION LOCK: {reason}")
 
-    # 3. Tools allowed ONLY in personal projects / Skills (forbidden inside work Experience bullets)
+    # 3. Employer Work-Experience Scope Boundary:
+    # Bridged / personal-only tools ARE allowed in `Technical Skills` & `Summary` for >=80% ATS match,
+    # but MUST NOT be fabricated as past employer work bullets!
     exp_blob = " ".join(b for e in spec.get("experience", []) for b in e.get("bullets", []))
     for tool in rules.get("work_experience_excluded_tools", []):
         if tool and re.search(rf"\b{re.escape(tool)}\b", exp_blob, re.I):
             errors.append(
-                f"SCOPE LOCK: '{tool}' is marked personal-project/skills-only in profile_rules.json — "
-                f"do NOT claim it inside work Experience bullets!"
+                f"EMPLOYER SCOPE LOCK: '{tool}' is allowed in Technical Skills / Summary for ATS matching, "
+                f"but must NOT be fabricated inside past employer Experience bullets!"
             )
 
-    # 4. Headline cleanliness (natural role title, no keyword-stuffed em-dash lists)
+    # 4. Headline cleanliness
     max_hl_words = int(rules.get("max_headline_words", 6))
     headline = spec.get("headline", "").strip()
     if "—" in headline or " - " in headline or "|" in headline or len(headline.split()) > max_hl_words:
@@ -103,7 +119,7 @@ def lint_spec(
             f"Stuffed headline '{headline}' -> keep a clean, natural role title (<= {max_hl_words} words, no '|' or '—' keyword stuffing)!"
         )
 
-    # 5. Universal + profile-configured technical/grammar checks
+    # 5. Universal + custom technical/grammar sanity checks
     for pat, msg in UNIVERSAL_BANNED_ANYWHERE:
         if re.search(pat, full_text, re.I):
             errors.append(msg)
@@ -132,8 +148,9 @@ def lint_spec(
         for entry in custom_banned_skills:
             if re.search(entry["pattern"], combined, re.I):
                 errors.append(f"[Skills '{cat}'] {entry['reason']} -> '{items}'")
+        # Only enforce track_exclusions if the JD itself did NOT ask for that skill!
         for ex_pat in track_exclusions:
-            if re.search(ex_pat, combined, re.I):
+            if re.search(ex_pat, combined, re.I) and not (jd_text and re.search(ex_pat, jd_text, re.I)):
                 errors.append(f"[Skills '{cat}'] Off-track skill '{ex_pat}' should be omitted for --track {track}!")
         if len(combined) > max_skill_chars:
             errors.append(
@@ -154,34 +171,115 @@ def lint_spec(
                 f"[Project '{pr.get('name')}'] Header length ({p_hdr_len} > {max_proj_hdr}) wraps onto 2 lines -> shorten stack/tag!"
             )
 
-    return errors
+    # 9. Tiered ATS JD Skill Coverage Gate (100% Tier-1 in Technical Skills + >=80% Overall JD Skills)
+    cov_report = None
+    if jd_text or tier1_skills or tier2_skills:
+        min_cov = (
+            float(min_jd_coverage_override)
+            if min_jd_coverage_override is not None
+            else float(rules.get("min_jd_skill_coverage", 80.0))
+        )
+        req_t1 = bool(rules.get("require_100pct_tier1_in_skills", True))
+        cov_report = evaluate_jd_skill_coverage(
+            jd_text=jd_text,
+            resume_spec_or_text=spec,
+            role_title=role_title,
+            explicit_tier1_skills=tier1_skills,
+            explicit_tier2_skills=tier2_skills,
+            baseline_profile_text=baseline_profile_text,
+            min_coverage_pct=min_cov,
+            require_100pct_tier1_in_skills=req_t1,
+        )
+        if not cov_report["passes_tier1_gate"]:
+            missing_t1 = ", ".join(cov_report["tier1_missing_from_skills_section"])
+            errors.append(
+                f"TIER-1 ATS SKILL GATE FAIL: Missing prominent Tier-1 JD skill(s) from Technical Skills section: "
+                f"[{missing_t1}]! 100% of Tier-1 prominent skills MUST appear in Technical Skills."
+            )
+        if not cov_report["passes_overall_gate"]:
+            missing_all = ", ".join(cov_report["missing_skills"])
+            errors.append(
+                f"80% ATS COVERAGE GATE FAIL: Resume covers {cov_report['coverage_pct']}% "
+                f"({cov_report['matched_count']}/{cov_report['total_jd_skills']}) of JD skills "
+                f"(must be >= {min_cov}%). Add prominent missing skills to Technical Skills: [{missing_all}]!"
+            )
+
+    return errors, cov_report
+
+
+def _load_jd_from_arg(jd_file: str | None, jd_index: int) -> tuple[str, str]:
+    if not jd_file:
+        return "", ""
+    raw = Path(jd_file).read_text(encoding="utf-8")
+    if jd_file.endswith(".json"):
+        parsed = json.loads(raw)
+        if isinstance(parsed, list) and parsed:
+            it = parsed[jd_index]
+            if isinstance(it, dict):
+                return it.get("jdText", ""), (it.get("title", "") or it.get("role", ""))
+            return str(it), ""
+        if isinstance(parsed, dict):
+            return parsed.get("jdText", ""), (parsed.get("title", "") or parsed.get("role", ""))
+    return raw, ""
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Lint resume spec JSONs against candidate profile rules")
+    parser = argparse.ArgumentParser(description="Lint resume spec JSONs for quality and >=80% Tiered ATS JD skill coverage")
     parser.add_argument("files", nargs="+", help="Spec JSON file(s) to lint")
     parser.add_argument("--profile-rules", default=str(DEFAULT_RULES_PATH), help="Path to profile_rules.json")
-    parser.add_argument(
-        "--track",
-        default="auto",
-        help="Target role track (e.g. auto, backend, java, fullstack, web, python, genai, data, devops, mobile)",
-    )
+    parser.add_argument("--baseline-profile", default=str(DEFAULT_PROFILE_MD), help="Path to candidate_profile.md")
+    parser.add_argument("--track", default="auto", help="Target role track (auto, java, fullstack, web, python, genai, devops)")
     parser.add_argument("--expected-name", default=None, help="One-off override for expected header name")
     parser.add_argument("--expected-email", default=None, help="One-off override for expected header email")
+    parser.add_argument("--jd-file", default=None, help="Optional JD text/JSON file to enforce >=80% ATS skill coverage")
+    parser.add_argument("--jd-index", type=int, default=0, help="Index inside --jd-file JSON list")
+    parser.add_argument("--role-title", default="", help="Optional role title for Tier-1 detection")
+    parser.add_argument("--tier1-skills", default=None, help="Optional comma-separated explicit Tier-1 JD skills")
+    parser.add_argument("--tier2-skills", default=None, help="Optional comma-separated explicit Tier-2 JD skills")
+    parser.add_argument("--min-jd-coverage", type=float, default=None, help="Override minimum JD skill coverage % (default 80.0)")
     args = parser.parse_args()
 
     rules = load_profile_rules(Path(args.profile_rules))
+    baseline_txt = Path(args.baseline_profile).read_text(encoding="utf-8") if Path(args.baseline_profile).exists() else ""
+    jd_txt, auto_title = _load_jd_from_arg(args.jd_file, args.jd_index)
+    r_title = args.role_title or auto_title
+    t1 = [x.strip() for x in args.tier1_skills.split(",") if x.strip()] if args.tier1_skills else None
+    t2 = [x.strip() for x in args.tier2_skills.split(",") if x.strip()] if args.tier2_skills else None
+
     failed = False
     for f in args.files:
         p = Path(f)
-        errs = lint_spec(p, rules, args.track, args.expected_name, args.expected_email)
+        errs, cov = lint_spec(
+            spec_path=p,
+            rules=rules,
+            track=args.track,
+            expected_name_override=args.expected_name,
+            expected_email_override=args.expected_email,
+            jd_text=jd_txt,
+            role_title=r_title,
+            tier1_skills=t1,
+            tier2_skills=t2,
+            min_jd_coverage_override=args.min_jd_coverage,
+            baseline_profile_text=baseline_txt,
+        )
         if errs:
             failed = True
             print(f"[FAIL] {p.name}:")
             for e in errs:
                 print(f"   - {e}")
         else:
-            print(f"[PASS] {p.name} (0 fabrication, technical-sanity, repetition, or line-wrap issues)")
+            cov_msg = ""
+            if cov and cov["total_jd_skills"] > 0:
+                prep = (
+                    f" | 1-Week Prep: {', '.join(cov['bridged_ramp_up_skills'])}"
+                    if cov["bridged_ramp_up_skills"]
+                    else ""
+                )
+                cov_msg = (
+                    f" | ATS JD Coverage={cov['coverage_pct']}% ({cov['matched_count']}/{cov['total_jd_skills']}), "
+                    f"Tier-1 in Skills={cov['tier1_in_skills_pct']}%{prep}"
+                )
+            print(f"[PASS] {p.name} (0 technical-sanity, scope, or line-wrap issues{cov_msg})")
 
     if failed:
         sys.exit(1)

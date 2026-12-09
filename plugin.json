@@ -1,8 +1,8 @@
 {
   "name": "ats-resume-tailor",
   "displayName": "ATS Resume Tailor",
-  "version": "1.0.0",
-  "description": "Zero-fabrication 1-page ATS resume tailoring skill & pipeline: extracts full untruncated JDs from any job URL, maps core competencies to verified candidate ground truth, auto-calibrates 95-97% 1-page PDFs via headless Chromium, and enforces a cryptographic 4-gate adversarial audit lock.",
+  "version": "1.1.0",
+  "description": "1-page ATS resume tailoring skill & pipeline: extracts full untruncated JDs, guarantees 100% Tier-1 prominent JD skills in Technical Skills + >=80% overall JD skill coverage (with a 1-week interview prep checklist for bridged skills), renders 95-97% 1-page Chromium PDFs, and enforces a SHA-256 4-gate adversarial audit lock.",
   "author": {
     "name": "Ankur Sharma",
     "url": "https://github.com/ankur-shharma"
@@ -14,8 +14,8 @@
   },
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Set up my verified candidate profile from my existing resume PDF",
-    "Generate a tailored 1-page ATS resume for this job posting URL",
-    "Tailor separate 1-page resumes for each of these job links and audit them"
+    "Set up my candidate profile from my existing resume PDF",
+    "Generate a tailored 1-page ATS resume (>=80% JD skill match) for this job URL",
+    "Tailor separate 1-page resumes for each of these job links and list my 1-week interview prep skills"
   ]
 }

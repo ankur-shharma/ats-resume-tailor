@@ -2,10 +2,12 @@
   "expected_name": "ALEX RIVERA",
   "expected_email": "alex.rivera@example.com",
   "required_auditor_model": "",
+  "min_jd_skill_coverage": 80.0,
+  "require_100pct_tier1_in_skills": true,
   "blocked_patterns": [
     {
-      "pattern": "\\bKubernetes\\b|\\bK8s\\b|\\bTerraform\\b|\\b(?:Apache\\s+)?Kafka\\b|\\bGraphQL\\b|\\bRust\\b|\\bSnowflake\\b|\\bPySpark\\b",
-      "reason": "Tool/platform is NOT in candidate's verified stack — zero fabrication allowed!"
+      "pattern": "\\bRTOS\\b|\\bVLSI\\b|\\bVerilog\\b|\\bSAP\\s+ABAP\\b|\\bCOBOL\\b",
+      "reason": "Non-software / hardware / legacy mainframe domain excluded by candidate"
     }
   ],
   "work_experience_excluded_tools": [
