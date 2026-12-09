@@ -190,7 +190,13 @@ MUST_HAVE_SECTION_RE = re.compile(
 def clean_jd_for_skills(jd_text: str) -> str:
     if not jd_text:
         return ""
-    return FOOTER_SPLIT_RE.split(jd_text, maxsplit=1)[0]
+    # Only trim EEO/privacy footer if the match occurs in the trailing 30% of the JD;
+    # some companies place an EEO sentence near the top "About Us" intro BEFORE technical qualifications!
+    cutoff_floor = int(len(jd_text) * 0.70)
+    for m in FOOTER_SPLIT_RE.finditer(jd_text):
+        if m.start() >= cutoff_floor:
+            return jd_text[: m.start()]
+    return jd_text
 
 
 def extract_taxonomy_skills(text: str) -> list[str]:
