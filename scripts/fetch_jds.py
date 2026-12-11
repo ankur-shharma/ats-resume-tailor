@@ -258,13 +258,21 @@ def fetch_oracle_hcm(url: str) -> dict:
 
 def fetch_eightfold(url: str) -> dict:
     parsed = urlparse(url)
+    qs = parse_qs(parsed.query)
     host = f"{parsed.scheme}://{parsed.netloc}"
-    tenant = parsed.netloc.split(".")[0]
+    netloc_parts = parsed.netloc.replace("www.", "").split(".")
+    tenant = netloc_parts[1] if netloc_parts[0] == "careers" and len(netloc_parts) >= 2 else netloc_parts[0]
     m = re.search(r"/job/(\d+)", parsed.path)
     if not m:
         return {}
     jid = m.group(1)
-    for domain in (f"{tenant}.com", ""):
+    explicit_domain = qs.get("domain", [""])[0]
+    candidates = [d for d in (explicit_domain, f"{tenant}.com", "") if d is not None]
+    seen_d = set()
+    for domain in candidates:
+        if domain in seen_d:
+            continue
+        seen_d.add(domain)
         q = f"?domain={domain}" if domain else ""
         api_url = f"{host}/api/apply/v2/jobs/{jid}{q}"
         r = requests.get(api_url, headers={**HEADERS, "Accept": "application/json"}, timeout=15)
@@ -275,6 +283,16 @@ def fetch_eightfold(url: str) -> dict:
                 continue
             if j.get("name") or j.get("job_description"):
                 locs = j.get("locations") or [j.get("location", "")]
+                meta_lines = [
+                    f"{lbl}: {j.get(fld)}"
+                    for lbl, fld in (
+                        ("Department", "department"),
+                        ("Business Unit", "business_unit"),
+                        ("Requisition ID", "display_job_id"),
+                    )
+                    if j.get(fld)
+                ]
+                meta_prefix = ("\n".join(meta_lines) + "\n\n") if meta_lines else ""
                 return {
                     "url": url,
                     "status": 200,
@@ -283,7 +301,7 @@ def fetch_eightfold(url: str) -> dict:
                     "title": j.get("name", ""),
                     "location": ", ".join(str(x) for x in locs if x),
                     "postedDate": str(j.get("t_create", "")),
-                    "jdText": strip_html(j.get("job_description", "")),
+                    "jdText": meta_prefix + strip_html(j.get("job_description", "")),
                     "method": "eightfold-api",
                 }
     return {}
@@ -364,6 +382,11 @@ def fetch_apple(url: str, raw_html: str) -> dict:
 def fetch_one(url: str) -> dict:
     try:
         fetch_url = re.sub(r"(google\.com/about/careers/applications)/u/\d+(/jobs/)", r"\1\2", url)
+        if "eightfold.ai" in fetch_url or re.search(r"/careers/job/\d+", fetch_url):
+            res = fetch_eightfold(fetch_url)
+            if res and res.get("jdText"):
+                return res
+
         for matcher, handler in (
             ("greenhouse.io", fetch_greenhouse),
             ("gh_jid=", fetch_greenhouse),
@@ -371,7 +394,6 @@ def fetch_one(url: str) -> dict:
             ("jobs.ashbyhq.com", fetch_ashby),
             ("myworkdayjobs.com", fetch_workday),
             ("oraclecloud.com", fetch_oracle_hcm),
-            ("eightfold.ai", fetch_eightfold),
             ("amazon.jobs", fetch_amazon),
         ):
             if matcher in fetch_url:

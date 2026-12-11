@@ -42,6 +42,21 @@ def fmt_bold(val: str | None) -> str:
     return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", esc(val))
 
 
+def fmt_contact(val: str | None) -> str:
+    txt = esc(val)
+    txt = re.sub(
+        r"([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})",
+        r'<a class="contact-link" href="mailto:\1">\1</a>',
+        txt,
+    )
+    txt = re.sub(
+        r"(?<!href=&quot;)(?:https?://)?((?:www\.)?(?:linkedin\.com|github\.com)/[A-Za-z0-9_./-]+)",
+        r'<a class="contact-link" href="https://\1">\1</a>',
+        txt,
+    )
+    return txt
+
+
 def build_html(spec: dict, pr: dict, page_size: str = "Letter") -> str:
     sections_html: list[str] = []
 
@@ -148,6 +163,7 @@ def build_html(spec: dict, pr: dict, page_size: str = "Letter") -> str:
   .name {{ font-size: 19pt; font-weight: 400; letter-spacing: 0.9px; margin: 0 0 2px 0; text-transform: uppercase; }}
   .headline {{ font-size: 1.04em; margin: 0 0 2px 0; color: #111111; }}
   .contact {{ font-size: 0.96em; color: #111111; }}
+  .contact-link {{ color: inherit; text-decoration: none; }}
   .section {{ margin-top: {pr["secTop"]}; }}
   .section-title {{ font-size: 1.13em; font-weight: 700; border-bottom: 0.9px solid #111111; padding-bottom: 1.5px; margin: 0 0 4px 0; letter-spacing: 0.15px; }}
   .summary {{ margin: 0; text-align: left; }}
@@ -169,7 +185,7 @@ def build_html(spec: dict, pr: dict, page_size: str = "Letter") -> str:
   <div class="header">
     <div class="name">{esc(spec.get("name"))}</div>
     <div class="headline">{esc(spec.get("headline"))}</div>
-    <div class="contact">{esc(spec.get("contact"))}</div>
+    <div class="contact">{fmt_contact(spec.get("contact"))}</div>
   </div>
   {"".join(sections_html)}
 </body>

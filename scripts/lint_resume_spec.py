@@ -43,6 +43,12 @@ UNIVERSAL_BANNED_ANYWHERE = [
         r"(?<!\*)\*[^*\n]{2,60}\*(?!\*)",
         "Single-asterisk markdown (*...*) renders literal '*' in HTML/PDF -> use double asterisks (**...**) for bold!",
     ),
+    (
+        r"\*\*\s*(?:debugging|troubleshooting|issue\s+triaging|code\s+reviews?|technical\s+documentation|software\s+development|"
+        r"critical\s+software\s+components?|0-1(?:\s+products?)?|information\s+security|live\s+integrations?|client\s+onboarding|"
+        r"system\s+maintenance|problem[- ]solving|root[- ]cause\s+analysis|functional\s+qa|regression\s+tests?)\s*\*\*",
+        "ANTI-KEYWORD-SALAD FAIL: Never bold generic verbs/HR nouns (**debugging**, **code reviews**, **technical documentation**, **critical software components**, **0-1**)! Reserve **bold** strictly for concrete technologies, architectures, and quantified metrics.",
+    ),
 ]
 
 UNIVERSAL_BANNED_IN_SKILLS = [
@@ -53,6 +59,11 @@ UNIVERSAL_BANNED_IN_SKILLS = [
     (
         r"\b(?:Exploring|Actively\s+Learning|Familiar\s+With|Familiar|Coursework\s+Exposure|Learning)\s*:",
         "Do NOT put 'Exploring:' / 'Learning:' qualifiers in Technical Skills — list clean ATS skill keywords directly!",
+    ),
+    (
+        r"\b(?:Problem[- ]Solving|Communication\s+Skills?|Interpersonal|Teamwork|Collaboration|Code\s+Reviews?|"
+        r"Technical\s+Documentation|Technical\s+Docs|Issue\s+Triaging|Time\s+Management|Self[- ]Motivated)\b",
+        "Keep Technical Skills strictly technical — remove soft-skill/process filler ('Code Reviews', 'Technical Documentation', 'Problem Solving', etc.)!",
     ),
 ]
 
@@ -105,19 +116,55 @@ def lint_spec(
     # but MUST NOT be fabricated as past employer work bullets!
     exp_blob = " ".join(b for e in spec.get("experience", []) for b in e.get("bullets", []))
     for tool in rules.get("work_experience_excluded_tools", []):
-        if tool and re.search(rf"\b{re.escape(tool)}\b", exp_blob, re.I):
+        if tool and re.search(rf"(?<![A-Za-z0-9_]){re.escape(tool)}(?![A-Za-z0-9_+])", exp_blob, re.I):
             errors.append(
                 f"EMPLOYER SCOPE LOCK: '{tool}' is allowed in Technical Skills / Summary for ATS matching, "
                 f"but must NOT be fabricated inside past employer Experience bullets!"
             )
 
-    # 4. Headline cleanliness
+    # 4. Headline & Summary human-quality / anti-keyword-salad checks
     max_hl_words = int(rules.get("max_headline_words", 6))
     headline = spec.get("headline", "").strip()
     if "—" in headline or " - " in headline or "|" in headline or len(headline.split()) > max_hl_words:
         errors.append(
             f"Stuffed headline '{headline}' -> keep a clean, natural role title (<= {max_hl_words} words, no '|' or '—' keyword stuffing)!"
         )
+
+    summary = spec.get("summary", "").strip()
+    if summary:
+        sum_words = len(re.sub(r"\*\*", "", summary).split())
+        sum_bolds = len(re.findall(r"\*\*(.+?)\*\*", summary))
+        max_sum_words = int(rules.get("max_summary_words", 60))
+        max_sum_bolds = int(rules.get("max_summary_bold_spans", 6))
+        if sum_words > max_sum_words:
+            errors.append(
+                f"Bloated keyword-salad Summary ({sum_words} words > {max_sum_words}) -> write 2 crisp, human senior-engineer sentences (38-52 words)!"
+            )
+        if sum_bolds > max_sum_bolds:
+            errors.append(
+                f"Over-bolded Summary ({sum_bolds} bold spans > {max_sum_bolds}) -> bold at most 4-5 core pillars so it reads like a human engineer, not AI keyword soup!"
+            )
+        if len(spec.get("experience", [])) >= 1 and re.match(r"^\s*20\d{2}\b.{0,80}\bgraduate\b", summary, re.I):
+            errors.append(
+                "Do NOT open Summary with '20XX ... graduate' when candidate already has full-time Software Engineer work experience — lead directly with role & engineering strengths!"
+            )
+        for slop_pat, slop_msg in (
+            (r"\bSoftware\s+Engineer\b[^.]{0,45}\bexperience\s+in\s+\*{0,2}software\s+development\b", "Tautological fluff 'Software Engineer with experience in software development' in Summary!"),
+            (r"\banalyzing\s+software\s+requirements,\s*implementing\s+features\b", "Robotic JD-parroted clause 'analyzing software requirements, implementing features' in Summary!"),
+            (r"\benhancing\s+and\s+maintaining\s+\*{0,2}critical\s+software\s+components\b", "Robotic JD-parroted clause 'enhancing and maintaining critical software components' in Summary!"),
+            (r"\bissue\s+triaging\b", "Awkward JD-parroted phrase 'issue triaging' in Summary!"),
+        ):
+            if re.search(slop_pat, summary, re.I):
+                errors.append(f"SUMMARY QUALITY FAIL: {slop_msg}")
+
+    max_bullet_bolds = int(rules.get("max_bullet_bold_spans", 4))
+    for e in spec.get("experience", []):
+        for b in e.get("bullets", []):
+            b_bolds = len(re.findall(r"\*\*(.+?)\*\*", b))
+            if b_bolds > max_bullet_bolds:
+                errors.append(
+                    f"Over-bolded Experience bullet ({b_bolds} bold spans > {max_bullet_bolds}) -> bold only 2-3 core tech terms, never generic verbs/nouns: '{b[:80]}...'"
+                )
 
     # 5. Universal + custom technical/grammar sanity checks
     for pat, msg in UNIVERSAL_BANNED_ANYWHERE:

@@ -33,7 +33,8 @@ SKILL_TAXONOMY: list[tuple[str, str]] = [
     ("TypeScript", r"\bTypeScript\b"),
     ("SQL", r"\bSQL\b(?!\s*Server|\s*ite)"),
     ("Go", r"\bGolang\b|\bGo\s+programming\b|\bGo\s+language\b|\bin\s+Go\b"),
-    ("C++", r"\bC\+\+(?:11|14|17|20|23)?\b"),
+    ("C", r"\bC\s*/\s*C\+\+|\bEmbedded\s+C\b|(?-i:\bC\b)(?:\s*,\s*C\+\+|\s+programming|\s+language|\s+and\s+C\+\+)"),
+    ("C++", r"\bC\+\+(?:11|14|17|20|23)?(?![A-Za-z0-9_+])"),
     ("C#", r"\bC#|\bC-Sharp\b"),
     ("Rust", r"\bRust\b"),
     ("Kotlin", r"\bKotlin\b"),
@@ -58,7 +59,7 @@ SKILL_TAXONOMY: list[tuple[str, str]] = [
     ("Flask", r"\bFlask\b"),
     (".NET", r"\bASP\.NET\b|\b\.NET\s*(?:Core|\d+)?\b"),
     ("Ruby on Rails", r"\bRuby\s+on\s+Rails\b|\bRails\b"),
-    ("REST APIs", r"\bREST(?:ful)?\s*(?:APIs?|Web\s+Services|Services|Endpoints)?\b"),
+    ("REST APIs", r"\bRESTful\b|\bREST\s+(?:APIs?|Web\s+Services?|Services?|Endpoints?|Integrations?|Architecture|Clients?)\b|(?-i:\bREST\b)"),
     ("GraphQL", r"\bGraphQL\b"),
     ("gRPC", r"\bgRPC\b|\bProtocol\s+Buffers\b|\bProtobuf\b"),
     ("WebSockets", r"\bWebSockets?\b"),
@@ -155,7 +156,7 @@ SKILL_TAXONOMY: list[tuple[str, str]] = [
     ("Data Structures & Algorithms", r"\bData\s+Structures?\b|\bAlgorithms?\b|\bDSA\b"),
     ("OOP & Design Patterns", r"\bObject[- ]Oriented\b|\bOOP\b|\bDesign\s+Patterns?\b|\bSOLID\b"),
     ("Distributed Systems", r"\bDistributed\s+Systems?\b|\bDistributed\s+Computing\b"),
-    ("Operating Systems", r"\bOperating\s+Systems?\b"),
+    ("Operating Systems", r"\bOperating\s+Systems\b|\bOS\s+(?:internals|fundamentals|concepts|architecture|kernels?)\b"),
     ("Computer Networks", r"\bComputer\s+Networks?\b|\bNetwork\s+Fundamentals\b|\bTCP/IP\b"),
     ("Concurrency / Multithreading", r"\bMulti-?thread(?:ing|ed)\b|\bConcurrency\b|\bConcurrent\s+Programming\b|\bOptimistic\s+Locking\b"),
     ("Agile / Scrum / SDLC", r"\bAgile\b|\bScrum\b|\bSDLC\b"),
@@ -329,6 +330,53 @@ def classify_tiered_jd_skills(
             t1_list.append(sk)
         else:
             t2_list.append(sk)
+
+    # Boilerplate JD Domain Inference:
+    # Many enterprise ATS templates (e.g., Qualcomm Associate Engineer, Honeywell Advanced SWE,
+    # Salesforce AMTS, Amazon SDE-I) omit explicit tool lists in generic HR prose (yielding <=3 tokens
+    # and a misleading '1/1 = 100%' or '2/2 = 100%' pass). Infer mandatory domain-archetype Tier-1 skills!
+    if len(t1_list) + len(t2_list) <= 3:
+        archetype_context = f"{role_title}\n{cleaned}"
+        inferred_t1: list[str] = []
+        if re.search(
+            r"\b(?:embedded\s+(?:and\s+cloud\s+edge\s+)?software|system-level\s+software|Compute\s+WoS\s+Platform|"
+            r"firmware|hardware,\s*architecture|device\s+drivers?|kernel|Qualcomm|Arm\b|silicon|SoC)\b",
+            archetype_context,
+            re.I,
+        ):
+            inferred_t1 = ["C", "C++", "Python", "Linux", "Operating Systems", "Data Structures & Algorithms"]
+        elif re.search(
+            r"\b(?:AI\s+Engineer|Machine\s+Learning|Generative\s+AI|GenAI|LLM|Prompt\s+Engineering|AI\s+Developer|Data\s+Scientist)\b",
+            archetype_context,
+            re.I,
+        ):
+            inferred_t1 = ["Python", "SQL", "Generative AI / LLMs", "Prompt Engineering", "REST APIs", "Git"]
+        elif re.search(r"\b(?:Front[- ]?End|UI\s+Engineer|Web\s+Developer)\b", role_title, re.I):
+            inferred_t1 = ["JavaScript", "TypeScript", "React", "HTML5", "CSS3", "REST APIs", "Git"]
+        elif re.search(r"\b(?:Full[- ]?Stack)\b", archetype_context, re.I):
+            inferred_t1 = [
+                "Java / Python / Node.js",
+                "JavaScript",
+                "React",
+                "REST APIs",
+                "SQL",
+                "Unit / Integration Testing",
+                "Git",
+            ]
+        else:
+            inferred_t1 = [
+                "Java / Python / C++",
+                "Data Structures & Algorithms",
+                "OOP & Design Patterns",
+                "REST APIs",
+                "SQL",
+                "Unit / Integration Testing",
+                "Git",
+            ]
+        for inferred in inferred_t1:
+            if inferred.lower() not in {x.lower() for x in t1_list}:
+                t1_list.append(inferred)
+        t2_list = [x for x in t2_list if x.lower() not in {y.lower() for y in t1_list}]
 
     # Fallback: if JD had no headings and every skill appeared once, treat skills in core_jd as Tier 1 if <=6, else top repeated/core
     if not t1_list and t2_list:
