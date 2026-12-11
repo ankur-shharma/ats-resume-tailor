@@ -46,7 +46,8 @@ UNIVERSAL_BANNED_ANYWHERE = [
     (
         r"\*\*\s*(?:debugging|troubleshooting|issue\s+triaging|code\s+reviews?|technical\s+documentation|software\s+development|"
         r"critical\s+software\s+components?|0-1(?:\s+products?)?|information\s+security|live\s+integrations?|client\s+onboarding|"
-        r"system\s+maintenance|problem[- ]solving|root[- ]cause\s+analysis|functional\s+qa|regression\s+tests?)\s*\*\*",
+        r"system\s+maintenance|problem[- ]solving|root[- ]cause\s+analysis|functional\s+qa|regression\s+tests?|software\s+performance|"
+        r"accessibility|identify\s+model\s+gaps|deployment\s+and\s+integration)\s*\*\*",
         "ANTI-KEYWORD-SALAD FAIL: Never bold generic verbs/HR nouns (**debugging**, **code reviews**, **technical documentation**, **critical software components**, **0-1**)! Reserve **bold** strictly for concrete technologies, architectures, and quantified metrics.",
     ),
 ]
@@ -62,8 +63,10 @@ UNIVERSAL_BANNED_IN_SKILLS = [
     ),
     (
         r"\b(?:Problem[- ]Solving|Communication\s+Skills?|Interpersonal|Teamwork|Collaboration|Code\s+Reviews?|"
-        r"Technical\s+Documentation|Technical\s+Docs|Issue\s+Triaging|Time\s+Management|Self[- ]Motivated)\b",
-        "Keep Technical Skills strictly technical — remove soft-skill/process filler ('Code Reviews', 'Technical Documentation', 'Problem Solving', etc.)!",
+        r"Technical\s+Documentation|Technical\s+Docs|Issue\s+Triaging|Time\s+Management|Self[- ]Motivated|"
+        r"Debugging|Troubleshooting|Performance\s+Optimization|Functional\s+QA|Accessibility|Client\s+Onboarding|"
+        r"System\s+Maintenance|Root[- ]Cause\s+Analysis)\b",
+        "Keep Technical Skills strictly technical — remove soft-skill/process filler ('Code Reviews', 'Technical Documentation', 'Debugging', 'Functional QA', 'Problem Solving', etc.)!",
     ),
 ]
 
@@ -116,7 +119,7 @@ def lint_spec(
     # but MUST NOT be fabricated as past employer work bullets!
     exp_blob = " ".join(b for e in spec.get("experience", []) for b in e.get("bullets", []))
     for tool in rules.get("work_experience_excluded_tools", []):
-        if tool and re.search(rf"(?<![A-Za-z0-9_]){re.escape(tool)}(?![A-Za-z0-9_+])", exp_blob, re.I):
+        if tool and re.search(rf"(?<![A-Za-z0-9_]){re.escape(tool)}(?![A-Za-z0-9_+#])", exp_blob, re.I):
             errors.append(
                 f"EMPLOYER SCOPE LOCK: '{tool}' is allowed in Technical Skills / Summary for ATS matching, "
                 f"but must NOT be fabricated inside past employer Experience bullets!"
@@ -134,8 +137,8 @@ def lint_spec(
     if summary:
         sum_words = len(re.sub(r"\*\*", "", summary).split())
         sum_bolds = len(re.findall(r"\*\*(.+?)\*\*", summary))
-        max_sum_words = int(rules.get("max_summary_words", 60))
-        max_sum_bolds = int(rules.get("max_summary_bold_spans", 6))
+        max_sum_words = int(rules.get("max_summary_words", 58))
+        max_sum_bolds = int(rules.get("max_summary_bold_spans", 5))
         if sum_words > max_sum_words:
             errors.append(
                 f"Bloated keyword-salad Summary ({sum_words} words > {max_sum_words}) -> write 2 crisp, human senior-engineer sentences (38-52 words)!"
